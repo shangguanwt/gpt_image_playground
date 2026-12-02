@@ -1,0 +1,41 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Sync from upstream
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git remote get-url upstream >/dev/null 2>&1; then
+            git remote set-url upstream https://github.com/CookSleep/gpt_image_playground.git
+          else
+            git remote add upstream https://github.com/CookSleep/gpt_image_playground.git
+          fi
+
+          git fetch upstream main --tags
+          ahead=$(git rev-list --count HEAD..upstream/main)
+          if [ "$ahead" -eq 0 ]; then
+            echo "Already up to date with upstream/main."
+          else
+            git merge --no-edit upstream/main
+            git push origin main
+          fi
+
+          git push origin --tags
